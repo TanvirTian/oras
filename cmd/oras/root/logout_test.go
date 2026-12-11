@@ -18,6 +18,7 @@ package root
 import (
 	"context"
 	"errors"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -511,7 +512,7 @@ func Test_runLogout_credentialInPrimaryAndFallback(t *testing.T) {
 	}
 }
 
-func Test_runLogout_urlSchemeRejection(t *testing.T) {
+func Test_runLogout_ignoresURLScheme(t *testing.T) {
 	for _, hostname := range []string{
 		"https://localhost:5000",
 		"http://localhost:5000",
@@ -533,25 +534,20 @@ func Test_runLogout_urlSchemeRejection(t *testing.T) {
 				hostname,
 			})
 
-			if err := cmd.Execute(); err == nil {
-				t.Fatalf("logout error = nil, want error for %s", hostname)
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("logout error = %v, want nil for %s", err, hostname)
 			}
 
-			content, err := os.ReadFile(configPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(content) != config {
-				t.Fatalf("config changed after rejected logout:\n%s", content)
-			}
+			assertCredentialRemoved(t, configPath, "localhost:5000")
 		})
 	}
 }
 
-func Test_runLogout_trailingSlashRejection(t *testing.T) {
+func Test_runLogout_ignoresTrailingSlash(t *testing.T) {
 	for _, hostname := range []string{
 		"localhost:5000/",
 		"https://localhost:5000/",
+		"oci://localhost:5000/",
 	} {
 		t.Run(hostname, func(t *testing.T) {
 			const config = `{"auths":{"localhost:5000":{"auth":"Ym9iOnNlY3JldA=="}}}`
@@ -569,17 +565,28 @@ func Test_runLogout_trailingSlashRejection(t *testing.T) {
 				hostname,
 			})
 
-			if err := cmd.Execute(); err == nil {
-				t.Fatalf("logout error = nil, want error for %s", hostname)
+			if err := cmd.Execute(); err != nil {
+				t.Fatalf("logout error = %v, want nil for %s", err, hostname)
 			}
 
-			content, err := os.ReadFile(configPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(content) != config {
-				t.Fatalf("config changed after rejected logout:\n%s", content)
-			}
+			assertCredentialRemoved(t, configPath, "localhost:5000")
 		})
+	}
+}
+
+func assertCredentialRemoved(t *testing.T, configPath, key string) {
+	t.Helper()
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Auths map[string]json.RawMessage `json:"auths"`
+	}
+	if err := json.Unmarshal(content, &cfg); err != nil {
+		t.Fatalf("failed to unmarshal config %s: %v", content, err)
+	}
+	if _, ok := cfg.Auths[key]; ok {
+		t.Fatalf("config %s still contains credential for %q", content, key)
 	}
 }
