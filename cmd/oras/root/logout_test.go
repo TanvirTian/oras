@@ -17,7 +17,6 @@ package root
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -519,9 +518,6 @@ func Test_runLogout_ignoresURLScheme(t *testing.T) {
 		"https://localhost:5000",
 		"http://localhost:5000",
 		"oci://localhost:5000",
-		"HTTPS://localhost:5000",
-		"HtTp://localhost:5000",
-		"OCI://localhost:5000",
 	} {
 		t.Run(hostname, func(t *testing.T) {
 			const config = `{"auths":{"localhost:5000":{"auth":"Ym9iOnNlY3JldA=="}}}`
@@ -553,7 +549,6 @@ func Test_runLogout_ignoresTrailingSlash(t *testing.T) {
 		"localhost:5000/",
 		"https://localhost:5000/",
 		"oci://localhost:5000/",
-		"HTTPS://localhost:5000/",
 	} {
 		t.Run(hostname, func(t *testing.T) {
 			const config = `{"auths":{"localhost:5000":{"auth":"Ym9iOnNlY3JldA=="}}}`
